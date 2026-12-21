@@ -1,0 +1,26 @@
+<table class="settings">
+  <tr>{% if company %}<th>Company</th>{% endif %}<th>Setting</th><th>Value</th><th>As of</th><th>Source</th><th>Note</th><th></th></tr>
+  {% for r in rows %}{% with a=r.a %}
+  <tr{% if r.missing_source %} class="missing"{% endif %}>
+    {% if company %}<td>{{ a.company }}<br><span class="note">{{ a.company.name }}</span></td>{% endif %}
+    <td><code>{{ a.setting }}</code><br><span class="note">{{ r.help }}{% if r.default %}; default {{ r.default }}{% endif %}</span></td>
+    <td><input form="s{{ a.pk }}" name="value" value="{{ a.value }}" size="9" aria-label="Value of {{ a.setting }}"></td>
+    <td><input form="s{{ a.pk }}" name="as_of" type="date" value="{{ a.as_of|date:'Y-m-d' }}" aria-label="As of"></td>
+    <td><input form="s{{ a.pk }}" name="source" value="{{ a.source }}" size="16" aria-label="Source"{% if r.missing_source %} placeholder="needed"{% endif %}></td>
+    <td><input form="s{{ a.pk }}" name="note" value="{{ a.note }}" size="10" aria-label="Note"></td>
+    <td class="buttons"><form id="s{{ a.pk }}" method="post" action="{% url 'settings_save' %}">{% csrf_token %}<input type="hidden" name="pk" value="{{ a.pk }}"><button>Save</button></form>
+      <form method="post" action="{% url 'settings_delete' a.pk %}" onsubmit="return confirm('Remove {{ a.setting }}{% if company %} for {{ a.company|escapejs }}{% endif %}? The default applies again.')">{% csrf_token %}<button>Remove</button></form></td>
+  </tr>
+  {% endwith %}{% empty %}
+  <tr><td colspan="{% if company %}7{% else %}6{% endif %}" class="note">None entered{% if not company %}: every setting has the program's default{% endif %}.</td></tr>
+  {% endfor %}
+  <tr class="add">
+    {% if company %}<td><input form="new-{{ sec }}-{{ company|yesno:'c,a' }}" name="company" size="7" placeholder="Symbol" aria-label="Company" required></td>{% endif %}
+    <td><select form="new-{{ sec }}-{{ company|yesno:'c,a' }}" name="setting" aria-label="Setting">{% for name, label in choices %}<option value="{{ name }}">{{ label }}</option>{% endfor %}</select></td>
+    <td><input form="new-{{ sec }}-{{ company|yesno:'c,a' }}" name="value" size="9" placeholder="7%" aria-label="Value" required></td>
+    <td><input form="new-{{ sec }}-{{ company|yesno:'c,a' }}" name="as_of" type="date" aria-label="As of"></td>
+    <td><input form="new-{{ sec }}-{{ company|yesno:'c,a' }}" name="source" size="16" placeholder="for market figures" aria-label="Source"></td>
+    <td><input form="new-{{ sec }}-{{ company|yesno:'c,a' }}" name="note" size="10" aria-label="Note"></td>
+    <td><form id="new-{{ sec }}-{{ company|yesno:'c,a' }}" method="post" action="{% url 'settings_save' %}">{% csrf_token %}<button>Add</button></form></td>
+  </tr>
+</table>

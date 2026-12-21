@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Settings · SmartScreener{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<p class="note">Every choice of this copy, kept in the database: <a href="#methods">the method of each default value</a>,
+  <a href="#valuation">valuation settings</a> (under their method) and
+  <a href="#rules">calculation rules</a>. A setting or rule not entered keeps the program's default. One file holds them all
+  (download it, or upload one: that only adds and updates).</p>
+
+<h2 id="methods">Default valuation method</h2>
+<p class="note">The method that gives each kind of company its default value (the one on the screens, the watchlists and the overview).
+  A choice for an industry wins over one for the company type, and the deepest industry wins. A method not chosen has the program's
+  default. Today only the {% for k, l in method_list %}{{ l }}{% if not forloop.last %}, {% endif %}{% endfor %} exists, so each kind has it:
+  for banks, NBFCs and insurers it is not meaningful (the pages say so) until their methods are added. The same on the command line:
+  <code>manage.py methods</code>.</p>
+<table class="settings">
+  <tr><th>For</th><th>Method</th><th>Note</th><th></th></tr>
+  {% for r in method_rows %}
+  <tr{% if r.chosen %} class="entered"{% endif %}>
+    <td>{{ r.name }}</td>
+    <td><select form="m-{{ forloop.counter }}" name="method" aria-label="Method for {{ r.name }}">
+      {% for k, l in method_list %}<option value="{{ k }}"{% if k == r.method %} selected{% endif %}>{{ l }}{% if k == r.default %} (default){% endif %}</option>{% endfor %}
+    </select></td>
+    <td><input form="m-{{ forloop.counter }}" name="note" value="{{ r.note }}" size="14" aria-label="Note"></td>
+    <td><form id="m-{{ forloop.counter }}" method="post" action="{% url 'settings_method' %}">{% csrf_token %}<input type="hidden" name="scope" value="{{ r.scope }}"><button>Save</button></form>
+      {% if r.chosen and r.scope|slice:":9" == "industry:" %}<form method="post" action="{% url 'settings_method' %}">{% csrf_token %}<input type="hidden" name="scope" value="{{ r.scope }}"><input type="hidden" name="method" value=""><button>Remove</button></form>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  <tr class="add">
+    <td><input form="m-new" name="industry" size="22" placeholder="Industry name, e.g. Cement" aria-label="Industry"></td>
+    <td><select form="m-new" name="method" aria-label="Method">{% for k, l in method_list %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></td>
+    <td><input form="m-new" name="note" size="14" aria-label="Note"></td>
+    <td><form id="m-new" method="post" action="{% url 'settings_method' %}">{% csrf_token %}<input type="hidden" name="scope" value="industry"><button>Add</button></form></td>
+  </tr>
+</table>
+
+<h2 id="valuation">Valuation settings</h2>
+<p class="note">The settings of each method, under its name: what its default values use. A setting not entered here keeps the program's
+  default. The market figures (risk-free rate, equity premium, price) and the limits are those of the DCF today; a method added later
+  brings its own section.
+  Settings for a single company win over those for all. The limits where a valuation stops or warns are settings too (group
+  Limits). On a company's Valuation tab you can try other values without storing them.</p>
+
+{% if missing_market or test_values %}
+<p class="warn"><strong>Every value is a test until</strong>
+  {% if missing_market %}{{ missing_market|join:" and " }} {% if missing_market|length == 1 %}is{% else %}are{% endif %} entered{% endif %}{% if missing_market and test_values %}, and {% endif %}{% if test_values %}{{ test_values|join:" and " }} {% if test_values|length == 1 %}has{% else %}have{% endif %} a source and a date{% endif %}.</p>
+{% endif %}
+{% if stale.all or stale.companies %}
+<div class="warn stale">
+  <p><strong>The default values were made with other settings</strong>{% if stale.all %} for all companies{% endif %}{% if stale.companies %}{% if stale.all %}; and{% endif %} for {{ stale.companies|length }} with settings of their own: {% for c in stale.companies|slice:":10" %}{{ c }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if stale.companies|length > 10 %}, …{% endif %}{% endif %}.</p>
+  <form method="post" action="{% url 'job_start' 'value' %}">{% csrf_token %}
+    {% if not stale.all %}<input type="hidden" name="value-symbols" value="{{ stale_symbols }}">{% endif %}
+    <button>{% if stale.all %}Value all companies again{% else %}Value these companies again{% endif %}</button>
+    <span class="note">a job on the Jobs page{% if stale.all %}, about 4 minutes for 2,000 companies; companies whose inputs did not change are skipped{% endif %}</span>
+  </form>
+</div>
+{% endif %}
+
+{% for sec in sections %}
+<h3 id="{{ sec.key }}">{{ sec.label }}</h3>
+<h4 id="{{ sec.key }}-all">For all companies</h4>
+{% include "portal/_settings_table.html" with rows=sec.rows_all company=False choices=sec.choices sec=sec.key %}
+
+<h4 id="{{ sec.key }}-company">For single companies</h4>
+{% include "portal/_settings_table.html" with rows=sec.rows_co company=True choices=sec.choices sec=sec.key %}
+
+<details class="help"><summary>Every {{ sec.label }} setting, with its default</summary>
+<table><tr><th>Setting</th><th>What it is</th><th>Default</th></tr>{% for name, help, default in sec.specs %}<tr><td><code>{{ name }}</code></td><td class="note">{{ help }}</td><td>{{ default }}</td></tr>{% endfor %}</table>
+</details>
+{% endfor %}
+
+<h2 id="file">As a file</h2>
+<p><a href="{% url 'settings_export' %}">Download all settings</a> as <code>valuation_assumptions.csv</code> (valuation settings and calculation rules; to keep, or for another copy).</p>
+<form method="post" action="{% url 'settings_upload' %}" enctype="multipart/form-data" class="add-bar">{% csrf_token %}
+  <input type="file" name="file" accept=".csv" required aria-label="Settings file"> <button>Upload</button>
+  <span class="note">columns {{ "symbol, setting, value, as_of, source, note" }}; <code>*</code> for all companies. Adds and updates; nothing is removed.</span>
+</form>
+
+<h2 id="rules">Calculation rules</h2>
+<p class="note">Everything the import, the share counts, the ratios and the company pages work out with, as one value for all companies, so
+  that every company's ratios are made alike. Each row says when a change applies: when the filings are read again, when the companies are
+  calculated again, or at once on the pages. Leave a value empty, or give the default, to go back to the default. The same rules can be
+  given on the command line, in the settings file (symbol <code>*</code>).</p>
+{% if rules_stale %}
+<div class="warn stale">
+  <p><strong>The ratios of {{ rules_stale }} compan{{ rules_stale|pluralize:"y,ies" }} were calculated with other rules</strong>
+    (or an older version of the program).</p>
+  <form method="post" action="{% url 'job_start' 'import' %}">{% csrf_token %}
+    <button>Calculate them again</button> <span class="note">the import job: it reads new filings, then calculates every company whose rules or filings changed; then value them again</span>
+  </form>
+</div>
+{% endif %}
+{% if "import" in rules_entered %}
+<form method="post" action="{% url 'job_start' 'import' %}" class="note-bar">{% csrf_token %}<input type="hidden" name="import-force" value="on">
+  <p class="note">{{ rules_named.import }} applies to filings read from now on. <button>Read every filing again</button> to apply it to all (an hour or more).</p></form>
+{% endif %}
+{% if "actions" in rules_entered %}
+<form method="post" action="{% url 'job_start' 'load_actions' %}" class="note-bar">{% csrf_token %}
+  <p class="note">{{ rules_named.actions }} applies when the corporate actions are next loaded from the exchanges' files. <button>Load them now</button></p></form>
+{% endif %}
+{% if rules_entered %}
+<form method="post" action="{% url 'settings_rules_default' %}" class="add-bar"
+      onsubmit="return confirm('Put every calculation rule back to its default? The values entered are removed.')">{% csrf_token %}
+  <button>Restore all defaults</button> <span class="note">{{ rules_count }} rule{{ rules_count|pluralize }} differ{{ rules_count|pluralize:"s," }} from the default; afterwards the ratios are calculated again as above</span>
+</form>
+{% endif %}
+<table class="settings rules">
+  <tr><th>Rule</th><th>Value</th><th>Note</th><th>When it applies</th><th></th></tr>
+  {% for r in rules %}
+  {% ifchanged r.group %}<tr class="group"><th colspan="5">{{ r.group }}</th></tr>{% endifchanged %}
+  <tr{% if r.a %} class="entered"{% endif %}>
+    <td><code>{{ r.name }}</code><br><span class="note">{{ r.spec.help }}; default {{ r.default }}</span></td>
+    <td><input form="r-{{ r.name }}" name="value" value="{{ r.value }}" size="7" aria-label="Value of {{ r.name }}"></td>
+    <td><input form="r-{{ r.name }}" name="note" value="{{ r.a.note|default:'' }}" size="12" aria-label="Note"></td>
+    <td class="note">{% if r.stage == "import" %}reading filings{% elif r.stage == "actions" %}loading corporate actions{% elif r.stage == "display" %}at once, on the pages{% else %}calculating{% endif %}</td>
+    <td><form id="r-{{ r.name }}" method="post" action="{% url 'settings_rule' r.name %}">{% csrf_token %}<button>Save</button></form>
+      {% if r.a %}<form method="post" action="{% url 'settings_rule' r.name %}">{% csrf_token %}<input type="hidden" name="value" value=""><button>Default</button></form>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+{% endblock %}

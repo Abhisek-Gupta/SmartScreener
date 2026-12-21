@@ -1,0 +1,33 @@
+<h1>{{ company.name }}</h1>
+<p class="note">
+  {% if company.nse_symbol %}NSE {{ company.nse_symbol }} · {% endif %}{% if company.bse_code %}BSE {{ company.bse_code }}{% if company.bse_id %} ({{ company.bse_id }}){% endif %} · {% endif %}
+  {% if company.isin %}ISIN {{ company.isin }}{% endif %}{% if company.cin %} · CIN {{ company.cin }}{% endif %}
+  {% if company.status != "active" %} · <strong>no longer listed</strong>{% endif %}
+</p>
+{% if company.industry %}<p class="note">{% for n in company.industry.path %}{{ n.name }}{% if not forloop.last %} › {% endif %}{% endfor %}</p>{% endif %}
+{% if rules_changed and tab != "value" and tab != "filing" %}<p class="note">Figures made with calculation rules that differ from the defaults: {{ rules_changed|join:", " }} (<a href="{% url 'settings' %}#rules">Settings</a>).</p>{% endif %}
+{% if financial and tab != "overview" %}<p class="warn">{{ financial }}</p>{% endif %}
+{% if owner and addable is not None and tab != "filing" %}
+<form method="post" action="{% url 'watchlist_add' %}" class="add-bar">{% csrf_token %}
+  <input type="hidden" name="company" value="{{ company.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+  {% if in_lists %}<span class="note">In {% for x in in_lists %}<a href="{% url 'watchlist' x.pk %}">{{ x.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</span>{% endif %}
+  <label class="inline" for="add-to">Add to</label>
+  <select id="add-to" name="watchlist" onchange="this.form.new_name.hidden = this.value !== 'new'">
+    {% for w in addable %}<option value="{{ w.pk }}">{{ w.name }}</option>{% endfor %}
+    <option value="new">a new watchlist…</option>
+  </select>
+  <input name="new_name" size="18" placeholder="Name of the new one" aria-label="Name of the new watchlist"{% if addable %} hidden{% endif %}>
+  <button>Add</button>
+</form>
+{% endif %}
+<nav class="tabs">
+  <a href="{% url 'company' key %}{% if basis %}?basis={{ basis }}{% endif %}"{% if tab == "overview" %} class="on"{% endif %}>Overview</a>
+  <a href="{% url 'company_financials' key %}{% if basis %}?basis={{ basis }}{% endif %}"{% if tab == "financials" %} class="on"{% endif %}>Financials</a>
+  <a href="{% url 'company_ratios' key %}{% if basis %}?basis={{ basis }}{% endif %}"{% if tab == "ratios" %} class="on"{% endif %}>Ratios</a>
+  <a href="{% url 'company_value' key %}"{% if tab == "value" %} class="on"{% endif %}>Valuation</a>
+  {% if tab == "filing" %}<a href="#" class="on">Filing</a>{% endif %}
+  {% if calcs and tab != "filing" and tab != "value" %}<span class="basis">Figures:
+    {% for b, calc_ in calcs.items %}{% if b == basis %}<strong>{{ b }}</strong>{% else %}<a href="?basis={{ b }}">{{ b }}</a>{% endif %}{% if calc_.is_main %} <span class="note">(main)</span>{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}
+  </span>{% endif %}
+</nav>
+{% if not years and tab != "overview" and tab != "filing" and tab != "value" %}<p>No calculated figures for this company yet{% if financial %}. Its filings in the taxonomy of its type cannot be read until that is added; they are kept and listed on the Financials tab{% else %}: its filings, if it has any, are listed on the Financials tab; put them in archives/ or upload them on the Data page, then import{% endif %}.</p>{% endif %}

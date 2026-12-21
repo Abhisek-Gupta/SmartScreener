@@ -1,0 +1,6 @@
+{% for j in jobs %}
+<tr><td class="n"><a href="{% url 'job' j.pk %}">{{ j.pk }}</a></td><td><a href="{% url 'job' j.pk %}">{{ j.get_kind_display }}</a></td>
+    <td>{{ j.get_started_from_display }}</td><td>{% if j.started_at %}{{ j.started_at|date:"Y-m-d H:i" }}{% else %}<span class="note">queued {{ j.queued_at|date:"Y-m-d H:i" }}</span>{% endif %}</td>
+    <td>{{ j.get_status_display }}</td><td class="n">{{ j.done }}</td><td class="n">{{ j.skipped }}</td><td class="n">{{ j.failed }}</td>
+    <td>{{ j.message|truncatechars:90 }}</td></tr>
+{% endfor %}

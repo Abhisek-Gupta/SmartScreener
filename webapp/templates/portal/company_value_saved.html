@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ run.name }} · Valuation · {{ company.name }} · SmartScreener{% endblock %}
+{% block content %}
+{% include "portal/_company_head.html" %}
+<p><a href="{% url 'company_value' key %}">Valuation</a> › saved run <strong>{{ run.name }}</strong>, {{ run.run_at|date:"Y-m-d H:i" }}.
+  <a href="{{ again }}">Value again with these settings</a> (today's figures and price).</p>
+{% if outdated %}<p class="warn">The company's figures have changed since this run was saved; it shows the run as it was.</p>{% endif %}
+<div class="value-saved">{% include "portal/_value_parts.html" %}</div>
+{% endblock %}

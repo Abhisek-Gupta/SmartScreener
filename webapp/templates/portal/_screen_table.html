@@ -1,0 +1,14 @@
+<div class="wide">
+<table class="screen">
+  <tr>{% if ticks %}<th class="tick"><input type="checkbox" aria-label="Tick all" onclick="this.closest('table').querySelectorAll('input[name=company]').forEach(b => b.checked = this.checked)"></th>{% endif %}
+    <th><a class="plain" href="{{ name_link }}">Company{{ name_mark }}</a></th><th>Basis</th>
+    {% for h in heads %}<th class="n" title="{{ h.col.label }}"><a class="plain" href="{{ h.link }}">{{ h.col.name }}{{ h.mark }}</a></th>{% endfor %}</tr>
+  {% for r in result.rows %}
+  <tr>{% if ticks %}<td class="tick"><input type="checkbox" name="company" value="{{ r.company_id }}" aria-label="Tick {{ r.name }}"></td>{% endif %}
+    <td class="co">{% if r.key %}<a href="{% url 'company' r.key %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}
+      {% if r.company_type == "bank" or r.company_type == "nbfc" or r.company_type == "insurer" %}<br><span class="warn">{{ r.company_type }}: DCF not meaningful yet</span>{% endif %}</td>
+    <td>{{ r.basis|default:"–" }}</td>
+    {% for v in r.cells %}<td class="n">{{ v|default_if_none:"" }}</td>{% endfor %}</tr>
+  {% endfor %}
+</table>
+</div>

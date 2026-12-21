@@ -1,0 +1,12 @@
+{# The bar over a result: add the ticked companies, or all of the result, to a watchlist (the open one first). Inside the form that holds the ticks. #}
+<div class="add-bar">
+  <input type="hidden" name="next" value="{{ here }}">
+  <input type="hidden" name="n" value="{{ n }}"><input type="hidden" name="q" value="{{ p.q }}"><input type="hidden" name="basis" value="{{ p.basis }}">
+  <label class="inline" for="add-to">Add to</label>
+  <select id="add-to" name="watchlist" onchange="this.form.new_name.hidden = this.value !== 'new'">
+    {% for x in watchlists %}<option value="{{ x.pk }}"{% if w and x.pk == w.pk %} selected{% endif %}>{{ x.name }}</option>{% endfor %}
+    <option value="new"{% if not watchlists %} selected{% endif %}>a new watchlist…</option>
+  </select>
+  <input name="new_name" size="18" placeholder="Name of the new one" aria-label="Name of the new watchlist"{% if watchlists %} hidden{% endif %}>
+  <button>Add ticked</button> <button name="all" value="1">Add all {{ total }}</button>
+</div>

@@ -1,0 +1,28 @@
+{% load numbers %}{# The top of the Valuation tab: the default value, then the tabs of the methods. #}
+<section class="default-value">
+<h2>Default value</h2>
+<p class="note">The default value of this company, the one on the screen, the watchlists and the overview, is made by the
+  <strong>{{ default_method_label }}</strong> method: {{ default_method_why }} (<a href="{% url 'settings' %}#methods">change on the Settings page</a>).
+  It uses the settings of this copy; a valuation job makes it again when the figures, the price or the settings change.</p>
+{% if dv %}
+<p>{% if dv.value_base is not None %}<strong>{{ dv.value_base|rupees }}</strong> a share{% if dv.upside is not None %}, {{ dv.upside|pct }} against the price{% endif %}{% else %}<strong>No value per share</strong>{% endif %}
+  · result <strong>{{ dv.get_status_display|lower }}</strong> · {{ dv.basis }} figures of FY{{ dv.fiscal_year }}, price of {{ dv.price_date|date:"d M Y"|default:"–" }}.
+  <span class="note">Made {{ dv.run_at|date:"Y-m-d H:i" }}.</span></p>
+{% if dv_outdated %}<p class="warn">The figures changed since; the next valuation job values it again.</p>{% endif %}
+<details><summary>The default value in full</summary>
+<table class="kv">{% for label, v in dv_rows %}{% if v %}<tr><td>{{ label }}</td><td class="n">{{ v }}</td></tr>{% endif %}{% endfor %}</table>
+{% if dv.record.notes %}<ul class="warnings">{% for n in dv.record.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+{% if dv_settings %}<h3>Settings that are not the program's defaults</h3>
+<table><tr><th>Setting</th><th>Value</th><th>From</th><th>Source</th><th>As of</th></tr>
+{% for name, v, level, source, as_of in dv_settings %}<tr><td>{{ name }}</td><td>{{ v }}</td><td>{{ level }}</td><td>{{ source }}</td><td>{{ as_of|default:"" }}</td></tr>{% endfor %}</table>{% endif %}
+</details>
+{% else %}<p>No default value yet{% if not years %}: it needs calculated figures first{% endif %}.</p>{% endif %}
+{% if years and owner %}<form method="post" action="{% url 'job_start' 'value' %}">{% csrf_token %}
+  <input type="hidden" name="value-symbols" value="{{ company.nse_symbol|default:company.bse_code }}"><input type="hidden" name="value-force" value="on">
+  <button>Make the default value again</button> <span class="note">a job on the Jobs page</span>
+</form>{% endif %}
+</section>
+<nav class="tabs methods">
+  {% for k, label, about in methods %}<a href="{% if k == 'dcf' %}{% url 'company_value' key %}{% else %}{% url 'company_value_method' key k %}{% endif %}"
+     {% if k == method %} class="on"{% endif %} title="{{ about }}">{{ label }}{% if k == default_method %} <span class="note">(default)</span>{% endif %}{% if k != "dcf" %} <span class="note">(later)</span>{% endif %}</a>{% endfor %}
+</nav>

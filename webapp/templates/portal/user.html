@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ user.get_username }} · SmartScreener{% endblock %}
+{% block content %}
+<h1 class="user-title"><svg class="user-icon big" viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+  {{ user.get_username }}</h1>
+<p class="note">Everything that changes this copy, its data or its account.{% if demo %} This copy is a demo: visitors only read,
+  and see none of this.{% endif %}</p>
+
+<div class="user-cards">
+  <a class="card" href="{% url 'jobs' %}"><strong>Jobs</strong><span>Download filings, import, value, update, back up; schedule them.
+    {% if running %}Running now: {{ running.get_kind_display|lower }} (job {{ running.pk }}).{% endif %}</span></a>
+  <a class="card" href="{% url 'data' %}"><strong>Data</strong><span>Company lists, corporate actions, filings uploaded by hand.</span></a>
+  <a class="card" href="{% url 'data_warnings' %}"><strong>Warnings</strong><span>Filed data to read with care: changed year ends, filings not imported, missing years.</span></a>
+  <a class="card" href="{% url 'settings' %}"><strong>Settings</strong><span>Valuation settings and limits, calculation rules, as a file.</span></a>
+  <a class="card" href="{% url 'backups' %}"><strong>Backups</strong><span>Make, download, upload and restore backups.</span></a>
+  <a class="card" href="{% url 'admin:index' %}"><strong>Tables</strong><span>Every table of the database, in Django's admin.</span></a>
+  <a class="card" href="{% url 'password_change' %}"><strong>Password</strong><span>Change the password of {{ user.get_username }}.</span></a>
+</div>
+
+<form method="post" action="{% url 'logout' %}" class="add-bar">{% csrf_token %}<button>Log out</button></form>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Valuation · {{ company.name }} · SmartScreener{% endblock %}
+{% block content %}
+{% include "portal/_company_head.html" %}
+{% include "portal/_value_top.html" %}
+<h2>{{ title }}</h2>
+<p>{{ about }}</p>
+<p class="note">Not built yet: this tab is kept for it. The default value stays the DCF.</p>
+{% endblock %}

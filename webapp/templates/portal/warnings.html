@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Data warnings · SmartScreener{% endblock %}
+{% block content %}
+<h1>Data warnings</h1>
+<p class="note">What is wrong or missing in the filed data, mostly at BSE's or the filer's end. Each is also under
+<em>Read with care</em> on the company's page. The merge's warnings are those of the last calculation: after an update of the
+program, the next import brings them up to date. Banks, NBFCs and insurers are not listed until their filings can be read.</p>
+<nav class="tabs">
+  <a href="?"{% if not kind %} class="on"{% endif %}>All ({{ total }})</a>
+  {% for k, label, n in tabs %}<a href="?kind={{ k }}"{% if kind == k %} class="on"{% endif %}>{{ label }} ({{ n }})</a>{% endfor %}
+</nav>
+{% if rows %}
+<div class="wide">
+<table class="data-warnings">
+  <tr><th>Company</th><th>Warning</th><th>Figures</th><th>What</th></tr>
+  {% for w, key in rows %}
+  <tr>
+    <td>{% if key %}<a href="{% url 'company' key %}">{{ w.company.name }}</a>{% elif w.company %}{{ w.company.name }}{% else %}<span class="note">company not known</span>{% endif %}</td>
+    <td>{% for k, label, n in tabs %}{% if k == w.kind %}{{ label }}{% endif %}{% endfor %}</td>
+    <td>{{ w.bases }}</td>
+    <td class="what">{{ w.text }}{% if key and w.filing.company %} <a href="{% url 'company_filing' key w.filing.pk %}">filing</a>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% if page.paginator.num_pages > 1 %}<p>
+  {% if page.has_previous %}<a href="?kind={{ kind }}&amp;page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  Page {{ page.number }} of {{ page.paginator.num_pages }}
+  {% if page.has_next %}<a href="?kind={{ kind }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}
+</p>{% endif %}
+{% else %}<p>No warnings.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Financials · {{ company.name }} · SmartScreener{% endblock %}
+{% block content %}
+{% include "portal/_company_head.html" %}
+{% if statements %}
+<p class="note">₹ crore, as filed ({{ basis }}). A mark * has a note: hover over the figure. Click a figure to see the filing it is from and to correct it. Export:
+  <a href="{% url 'company_export' key 'financials' 'csv' %}?basis={{ basis }}">CSV</a> · <a href="{% url 'company_export' key 'financials' 'xlsx' %}?basis={{ basis }}">Excel</a></p>
+{% for st in statements %}
+<h2>{{ st.title }}</h2>
+<div class="wide"><table class="years">
+  <tr><th></th>{% for y in years %}<th class="n">FY{{ y.fiscal_year }}</th>{% endfor %}</tr>
+  {% for r in st.rows %}<tr{% if r.total %} class="total"{% endif %}><td>{{ r.label }}</td>{% for cell in r.cells %}<td class="n{% if cell.corrected %} corrected{% endif %}"{% if cell.notes %} title="{{ cell.notes }}"{% endif %}>{% if cell.filing %}<a class="plain" href="{% url 'company_filing' key cell.filing %}?field={{ r.name }}&amp;year={{ cell.year }}#correct">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}{% if cell.notes %}*{% endif %}</td>{% endfor %}</tr>{% endfor %}
+</table></div>
+{% endfor %}
+{% endif %}
+
+<h2>Filings</h2>
+{% if filings %}
+<table>
+  <tr><th>File</th><th>Figures</th><th>Kind</th><th>Year end</th><th>Status</th><th class="n">Failed checks</th></tr>
+  {% for f in filings %}<tr><td><a href="{% url 'company_filing' key f.pk %}">{{ f.name }}</a></td><td>{{ f.basis }}</td><td>{{ f.get_kind_display|default:f.kind }}</td><td>{{ f.period_end|date:"Y-m-d" }}</td>
+    <td>{{ f.get_status_display }}{% if f.message %} <span class="note">{{ f.message|truncatechars:80 }}</span>{% endif %}</td><td class="n">{{ f.failed|default:"" }}</td></tr>{% endfor %}
+</table>
+{% else %}<p>No filings yet.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% if error %}<ul class="errorlist"><li>{{ error }}</li></ul>
+{% elif record %}
+{% include "portal/_value_parts.html" %}
+{% if owner %}<form method="post" action="{% url 'company_value_save' key %}" class="add-bar">{% csrf_token %}
+  {% for n, v in typed.items %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
+  <input name="run_name" size="28" placeholder="Name, e.g. lower growth" aria-label="Name of the saved run" required>
+  <button>Save this run</button>
+</form>{% endif %}
+{% endif %}
+{% if saved_runs %}
+<h3>Saved runs</h3>
+<table><tr><th>Name</th><th>Saved</th><th class="n">Value</th><th class="n">Price</th><th>Result</th></tr>
+  {% for r in saved_runs %}<tr><td><a href="{% url 'company_value_saved' key r.pk %}">{{ r.name }}</a></td><td>{{ r.run_at|date:"Y-m-d H:i" }}</td>
+    <td class="n">{% if r.value_base is not None %}₹{{ r.value_base|floatformat:2 }}{% endif %}</td><td class="n">{% if r.price is not None %}₹{{ r.price|floatformat:2 }}{% endif %}</td><td>{{ r.status }}</td></tr>{% endfor %}
+</table>
+{% endif %}

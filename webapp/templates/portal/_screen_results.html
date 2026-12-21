@@ -1,0 +1,23 @@
+{% if error %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endif %}
+{% if result %}
+<div class="screen-head">
+  <p class="note"><strong>{{ result.total }}</strong> of {{ result.considered }} companies{% if result.missing %}; {{ result.missing }} have no value for a column of the query and are left out{% endif %}.
+    {% if result.pages > 1 %}Page {{ result.page }} of {{ result.pages }}.{% endif %}
+    <a href="{{ export }}">Export as CSV</a></p>
+  {% if owner %}<form method="post" action="{% url 'screen_save' %}" class="inline-form">{% csrf_token %}
+    <input type="hidden" name="q" value="{{ p.q }}"><input type="hidden" name="basis" value="{{ p.basis }}">
+    <input type="hidden" name="cols" value="{{ p.cols }}"><input type="hidden" name="sort" value="{{ p.sort }}">
+    {% if saved %}<input type="hidden" name="pk" value="{{ saved.pk }}"><button name="action" value="update">Save “{{ saved.name }}”</button> or{% endif %}
+    <input name="name" size="22" placeholder="Name" aria-label="Name of the screen"> <button name="action" value="new">Save screen as new</button>
+  </form>{% endif %}
+</div>
+{% if result.rows %}
+{% if owner %}<form method="post" action="{% url 'watchlist_add' %}">{% csrf_token %}
+{% include "portal/_add_to_watchlist.html" with total=result.total %}
+{% include "portal/_screen_table.html" with ticks=True %}
+</form>{% else %}{% include "portal/_screen_table.html" with ticks=False %}{% endif %}
+{% if prev or next %}<p>{% if prev %}<a href="{{ prev }}">Previous</a>{% endif %} {% if next %}<a href="{{ next }}">Next</a>{% endif %}</p>{% endif %}
+{% endif %}
+{% elif not error %}
+{% if not p.ran %}<p class="note">Type conditions and press Run. With an empty query, Run lists every company with figures. To find a company by name, use the Watchlists tab.</p>{% endif %}
+{% endif %}

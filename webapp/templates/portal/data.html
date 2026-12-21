@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Data · SmartScreener{% endblock %}
+{% block content %}
+<h1>Data</h1>
+
+<h2>Company lists</h2>
+<p>The companies come from the program's own lists below, which the copy brought with it. They are made from the NSE and BSE
+lists by merging them: for newer ones, download those from the exchanges' websites and upload them here as they are. The kind of
+list is told by its columns; the newest of each kind is merged in, and a list of one exchange keeps the other's part.</p>
+<table>
+  <tr><th>List</th><th>File</th><th>Loaded</th></tr>
+  {% for l in lists %}
+  <tr><td>{{ l.label }}</td><td>{% if l.path %}{{ l.path.name }}{% else %}<span class="note">none</span>{% endif %}</td>
+      <td>{% if l.loaded %}{{ l.loaded|date:"Y-m-d H:i" }}{% elif l.loaded is False %}<strong>not yet</strong>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+<p>Industries: {{ industries.with }} of {{ industries.total }} listed companies have one{% if industries.as_of %}, the newest row of {{ industries.as_of|date:"Y-m-d" }}{% endif %}.
+Upload an <code>industries.csv</code> to add or change rows; rows you set by hand (<code>source</code> = owner) are never replaced by one of another source.</p>
+<h3>The exchanges' files</h3>
+<table>
+  <tr><th>List</th><th>Newest file</th><th>Of</th><th>Merged</th></tr>
+  {% for l in exchange_files %}
+  <tr><td>{{ l.label }}</td>
+      <td>{% if l.path %}{{ l.path.name }}{% if l.older %} <span class="note">({{ l.older }} older)</span>{% endif %}{% else %}<span class="note">none</span>{% endif %}</td>
+      <td>{{ l.as_of|date:"Y-m-d"|default:"" }}</td>
+      <td>{% if l.merged %}yes{% elif l.merged is False %}<strong>not yet</strong>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+<form method="post" action="{% url 'data_lists' %}" enctype="multipart/form-data">{% csrf_token %}
+  {{ list_form.as_p }}
+  <button>Upload and load</button>
+</form>
+<form method="post" action="{% url 'job_start' 'load_lists' %}">{% csrf_token %}
+  <button>Load the lists again</button> <span class="note">Only files not loaded before change anything.</span>
+</form>
+<p class="note">Files are kept in {{ folder }}. Only the program's lists are kept in git; the exchanges' files are not. A CSV that is none of the exchanges' lists but has a column of symbols, BSE codes
+or ISINs is kept as your own list of companies.</p>
+
+<h2>Corporate actions to review</h2>
+{% if review_error %}<p class="errorlist">{{ review_error }}</p>{% endif %}
+{% if review %}
+<p>Splits, bonus issues and consolidations whose ratio could not be read from the exchanges' text. They are not used until
+a factor is filled in: shares after ÷ shares before (a 1:1 bonus is 2, a split from ₹10 to ₹2 is 5, a 10:1 consolidation 0.1;
+1 if the number of shares did not change).</p>
+<form method="post" action="{% url 'data_actions' %}">{% csrf_token %}
+<table>
+  <tr><th>Company</th><th>Ex-date</th><th>Kind</th><th>The exchanges' text</th><th>Why</th><th>Factor</th></tr>
+  {% for a in review %}
+  <tr><td>{{ a.symbol }}<br><span class="note">{{ a.company }}</span></td><td>{{ a.ex_date|date:"Y-m-d" }}</td><td>{{ a.kind }}</td>
+      <td>{{ a.text }}</td><td class="note">{{ a.note }}</td>
+      <td><input name="factor|{{ a.symbol }}|{{ a.ex_date|date:'Y-m-d' }}|{{ a.kind }}" size="6" inputmode="decimal"></td></tr>
+  {% endfor %}
+</table>
+<button>Save the factors</button> <span class="note">Empty ones stay to review. Saved into corporate_actions.csv, then the lists are loaded again.</span>
+</form>
+{% else %}<p>Nothing to review.</p>{% endif %}
+
+<h2>Filings</h2>
+<p>{{ filings.imported|default:0 }} filings imported, of {{ with_filings }} companies{% if filings.failed %}; {{ filings.failed }} could not be imported{% endif %}.</p>
+
+<h3>Filings archive</h3>
+<p class="note">The filings come from {{ archive }}: a folder of one folder a company, as the program's author or your own downloader keeps it
+(docs/archive_format.md, docs/building_a_downloader.md). The program downloads nothing from BSE. Put new files there and
+start the import on the Jobs page.</p>
+
+<h3>Upload filings</h3>
+<p class="note">For filings BSE does not have, such as those of companies listed only on NSE: download them from NSE by hand
+and upload them here. They are kept in {{ uploaded }} and imported at once.</p>
+<form method="post" action="{% url 'data_filings' %}" enctype="multipart/form-data">{% csrf_token %}
+  {{ filing_form.as_p }}
+  <button>Upload and import</button>
+</form>
+{% endblock %}

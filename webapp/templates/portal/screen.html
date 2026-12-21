@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{% if saved %}{{ saved.name }} · {% endif %}Screen · SmartScreener{% endblock %}
+{% block content %}
+{% include "portal/_companies_head.html" %}
+
+<div class="screen-saved">
+  <form method="get" action="{% url 'screen' %}" onsubmit="if (this.s.value) { location = this.s.value; return false; }">
+    <label class="inline" for="saved-pick">Saved</label>
+    <select id="saved-pick" name="s" onchange="this.form.requestSubmit()">
+      <option value="{% url 'screen' %}">{% if screens %}— new screen —{% else %}none yet{% endif %}</option>
+      {% for s in screens %}<option value="{% url 'screen_saved' s.pk %}"{% if saved and s.pk == saved.pk %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+    </select>
+    <noscript><button>Open</button></noscript>
+  </form>
+  {% if saved and owner %}
+  <details><summary>Rename or delete “{{ saved.name }}”</summary>
+    <form method="post" action="{% url 'screen_rename' saved.pk %}">{% csrf_token %}
+      <input name="name" value="{{ saved.name }}" size="30" aria-label="New name"> <button>Rename</button></form>
+    <form method="post" action="{% url 'screen_delete' saved.pk %}" onsubmit="return confirm('Delete the screen “{{ saved.name|escapejs }}”?')">{% csrf_token %}
+      <button>Delete</button></form>
+  </details>
+  {% endif %}
+</div>
+
+<form method="get" action="{% if saved %}{% url 'screen_saved' saved.pk %}{% else %}{% url 'screen' %}{% endif %}" class="screen-query">
+  <div class="suggest-wrap">
+  <textarea id="query" name="q" rows="2" aria-label="Query" autocomplete="off" spellcheck="false"
+            placeholder="roce > 15% AND debt_to_equity < 0.5 AND upside > 0">{{ p.q }}</textarea>
+  <ul id="suggest" class="suggest" role="listbox" hidden></ul>
+  </div>
+  <p class="basis">Figures:
+    {% for value, label in bases.items %}<label class="inline"><input type="radio" name="basis" value="{{ value }}"{% if p.basis == value %} checked{% endif %}> {{ label }}</label>{% endfor %}
+  </p>
+  <p><label for="cols">More columns</label> <input id="cols" name="cols" value="{{ p.cols }}" size="50" placeholder="pe, revenue_cagr_5y, roe_avg_5y" list="column-names">
+    <input type="hidden" name="sort" value="{{ p.sort }}">
+    <button>Run</button> <span class="note">Enter runs it; Shift+Enter for a new line.</span></p>
+  <datalist id="column-names">{% for g, cols in groups %}{% for c in cols %}<option value="{{ c.name }}">{{ c.label }}</option>{% endfor %}{% endfor %}</datalist>
+</form>
+{{ suggest|json_script:"column-list" }}
+<script>
+// Column names while typing: the word before the cursor, matched at the start of a name, in alphabetical order.
+(() => {
+  const box = document.getElementById("query"), list = document.getElementById("suggest");
+  const names = JSON.parse(document.getElementById("column-list").textContent);
+  const words = new Set(["and", "or", "not"]);
+  let shown = [], at = -1;
+  const fragment = () => {
+    const before = box.value.slice(0, box.selectionStart);
+    if ((before.match(/['"]/g) || []).length % 2) return null;          // inside quotes: a word, not a column
+    const m = before.match(/[A-Za-z_][A-Za-z0-9_]*$/);
+    return m && box.selectionStart === box.selectionEnd ? m[0] : null;
+  };
+  const close = () => { list.hidden = true; shown = []; at = -1; };
+  const draw = () => {
+    list.replaceChildren(...shown.map(([n, label], i) => {
+      const li = document.createElement("li");
+      li.role = "option"; li.className = i === at ? "on" : "";
+      li.innerHTML = "<code></code> <span class='note'></span>";
+      li.firstChild.textContent = n; li.lastChild.textContent = label;
+      li.onmousedown = e => { e.preventDefault(); take(i); };
+      return li;
+    }));
+    list.hidden = !shown.length;
+  };
+  const update = () => {
+    const f = fragment();
+    if (!f || words.has(f.toLowerCase())) return close();
+    const low = f.toLowerCase();
+    shown = names.filter(([n]) => n.startsWith(low) && n !== low);
+    at = shown.length ? 0 : -1;
+    draw();
+  };
+  const take = i => {
+    const f = fragment(), [n] = shown[i];
+    const isFunction = /^function/.test(shown[i][1]);
+    const start = box.selectionStart - f.length, add = n + (isFunction ? "(" : "");
+    box.setRangeText(add, start, box.selectionStart, "end");
+    close(); box.focus();
+  };
+  box.addEventListener("input", update);
+  box.addEventListener("click", update);
+  box.addEventListener("blur", () => setTimeout(close, 100));
+  box.addEventListener("keydown", e => {
+    if (!list.hidden) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault(); at = (at + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length; draw();
+        list.children[at]?.scrollIntoView({block: "nearest"}); return;
+      }
+      if ((e.key === "Tab" || e.key === "Enter") && at >= 0) { e.preventDefault(); take(at); return; }
+      if (e.key === "Escape") { e.preventDefault(); close(); return; }
+    }
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); box.form.requestSubmit(); }
+  });
+})();
+</script>
+<details class="help"><summary>How to write a query, and the columns</summary>
+  <p>Conditions joined with <code>AND</code>, <code>OR</code>, <code>NOT</code> and brackets. A condition compares two sides with
+  <code>&lt; &lt;= &gt; &gt;= = !=</code>; a side is a column, a number, or arithmetic with <code>+ − × ÷</code> (or <code>* /</code>).
+  <code>20%</code> means 0.20. Words are compared with <code>=</code> or <code>!=</code>: <code>status = usable</code>.
+  Figures are of the latest year; a company without a value for a column does not pass a condition on it, also under <code>NOT</code>.</p>
+  <p class="note">Example: <code>roce &gt; 15% AND debt_to_equity &lt; 0.5 AND NOT (status = 'not meaningful' OR failed_checks &gt; 0)</code></p>
+  <div class="pairs">
+  {% for g, cols in groups %}<div><strong>{{ g }}</strong>{% for c in cols %}<div><code>{{ c.name }}</code><span class="note">{{ c.label }}{% if c.unit == "%" %} (%){% elif c.unit == "cr" %} (₹ cr){% endif %}</span></div>{% endfor %}</div>{% endfor %}
+  </div>
+</details>
+
+{% include "portal/_screen_results.html" %}
+{% endblock %}

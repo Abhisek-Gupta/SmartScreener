@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# SmartScreener on this computer, with Docker. Run it from anywhere; it works in the folder of compose.yml.
+#   ./ss start          first start or after a change: makes .env if missing, builds, starts db, web and worker
+#   ./ss stop           stops them; nothing is deleted
+#   ./ss upgrade        git pull, then start
+#   ./ss logs [web|worker|db]
+#   ./ss status
+#   ./ss run-update [options]   lists, filings, ratios, default values, backup, in the background (survives logout); log in output/
+#                       --force reads every filing again and calculates all; --offline is always added (no prices asked)
+#   ./ss progress       the log of the last run-update, live (Ctrl-C leaves it running)
+#   ./ss <command> …    a command of manage.py in the running site: ./ss value ITC --report, ./ss changepassword admin
+# Set DOCKER="sudo docker" if your user may not use docker directly.
+set -euo pipefail
+self="$(readlink -f "$0")"
+here="$(dirname "$self")"
+cd "$here"
+docker=${DOCKER:-docker}
+dc() { $docker compose "$@"; }
+
+new_env() {
+  secret() { head -c 36 /dev/urandom | base64 | tr '+/' '-_'; }
+  (umask 077
+   sed -e "s|^DJANGO_SECRET_KEY=.*|DJANGO_SECRET_KEY=$(secret)|" -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(secret)|" .env.example > .env)
+  echo "wrote deploy/.env with new secrets; the site will be at http://127.0.0.1:8000/"
+}
+
+case "${1:-help}" in
+  start)
+    [ -f .env ] || new_env
+    mkdir -p ../input ../archives ../Watchlist ../output ../backups        # yours, not root's: the containers run as uid 1000
+    if [ "$(id -u)" != 1000 ] && [ "$(uname)" = Linux ]; then
+      echo "note: the containers write into these folders as uid 1000; you are uid $(id -u). If a job cannot write, run:"
+      echo "  sudo chown -R 1000:1000 ../input ../archives ../Watchlist ../output ../backups"
+    fi
+    if git -C .. rev-parse HEAD >/dev/null 2>&1; then
+      printf 'SOURCE_COMMIT=%s\nSOURCE_CHANGED=%s\n' "$(git -C .. rev-parse HEAD)" \
+        "$([ -z "$(git -C .. status --porcelain -- finlib webapp manage.py)" ] && echo 0 || echo 1)" > source.env
+    fi
+    dc up -d --build --wait
+    port=$(sed -n 's/^PORT=//p' .env); bind=$(sed -n 's/^BIND=//p' .env)
+    echo "running: http://${bind:-127.0.0.1}:${port:-8000}/" ;;
+  stop)
+    dc stop ;;
+  upgrade)
+    git -C .. pull --ff-only
+    exec "$self" start ;;
+  run-update)
+    shift
+    stamp=$(date +%Y-%m-%d_%H%M%S)
+    dc exec -d web sh -c 'exec python manage.py update --offline "$@" > "/app/output/update_'"$stamp"'.log" 2>&1' sh "$@"
+    echo "started; follow it with: ./ss progress   (log: output/update_$stamp.log)" ;;
+  progress)
+    log=$(ls -t ../output/update_*.log 2>/dev/null | head -1)
+    [ -n "$log" ] || { echo "no run-update log in ../output"; exit 1; }
+    tail -n 40 -f "$log" ;;
+  logs)
+    shift; dc logs -f --tail 200 "${@:-web worker}" ;;
+  status)
+    dc ps ;;
+  help|-h|--help)
+    sed -n '2,13p' "$self" | sed 's/^# \{0,1\}//' ;;
+  *)
+    tty=$([ -t 0 ] && [ -t 1 ] || echo -T)
+    dc exec $tty web python manage.py "$@" ;;
+esac

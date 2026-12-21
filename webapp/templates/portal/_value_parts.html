@@ -1,0 +1,62 @@
+{# The result of a valuation record: shared by the live page and a saved run. #}{% load numbers %}
+<p class="value-head">{% if value.base is not None %}Value per share <strong>{{ value.base|rupees }}</strong>
+  {% if value.upside is not None %}<span class="{% if value.upside >= 0 %}up{% else %}down{% endif %}">({{ value.upside|pct }} against the price)</span>{% endif %}
+  {% else %}<strong>No value per share</strong>{% endif %}
+  · result <strong>{{ record.status }}</strong></p>
+<p class="note">{% if value.low is not None %}{{ value.low|rupees:0 }} at WACC + 1 point, {{ value.high|rupees:0 }} at − 1 point. {% endif %}
+  {% if price %}Price {{ price|rupees }} of {{ record.price_date }}. {% endif %}
+  {% if record.implied_growth is not None %}The price implies {{ record.implied_growth|pct }} growth a year in the first years.{% endif %}
+  {{ record.basis }} figures of FY{{ record.fiscal_year }}.</p>
+{% if rules %}<p class="note">Calculation rules other than the defaults: {% for n, v in rules %}<code>{{ n }} = {{ v }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+{% if changed %}<p class="note">Changed for this run: {% for n, v in changed %}<code>{{ n }} = {{ v }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}.
+  {% if default_value is not None %}With the copy's settings: {{ default_value|rupees }}.{% endif %}</p>{% endif %}
+{% if record.reasons or record.notes or expects %}<ul class="warnings">{% if expects %}<li><strong>{{ expects }}</strong></li>{% endif %}{% for r in record.reasons %}<li><strong>{{ r }}</strong></li>{% endfor %}{% for n in record.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+
+{% if heat %}
+<h3>Sensitivity: WACC × terminal growth</h3>
+<table class="heat"><tr><th>WACC \ g</th>{% for g in heat.growths %}<th class="n">{{ g }}</th>{% endfor %}</tr>
+  {% for row in heat.rows %}<tr><th>{{ row.wacc }}</th>{% for c in row.cells %}<td class="n{% if c.here %} here{% endif %}" style="{{ c.style }}">{{ c.text }}</td>{% endfor %}</tr>{% endfor %}
+</table>
+<p class="note">Green above the price, red below; the run's own cell framed.</p>
+{% endif %}
+{% if mc %}
+<h3>Monte Carlo: {{ mc.runs }} runs</h3>
+{{ mc_chart }}
+<p class="note">10%: {{ mc_p.10|rupees:0 }} · median {{ mc_p.50|rupees:0 }} · 90%: {{ mc_p.90|rupees:0 }}{% if mc.summary.prob_above_price is not None %} ·
+  above the price in {{ mc.summary.prob_above_price|pct:0 }} of the runs{% endif %}.</p>
+{% endif %}
+
+<h3>Inputs</h3>
+<table class="kv">{% for l in lines %}<tr><td>{{ l.label }}</td><td class="n">{{ l.text }}</td><td class="note">{{ l.source }}</td></tr>{% endfor %}</table>
+
+{% if projection %}
+<details><summary>Projection</summary>
+<table><tr><th>Year</th><th class="n">Growth</th><th class="n">Free cash flow, ₹ cr</th><th class="n">Discount factor</th><th class="n">Present value, ₹ cr</th></tr>
+  {% for p in projection %}<tr><td>FY{{ p.fiscal_year }}</td><td class="n">{{ p.growth|pct }}</td><td class="n">{{ p.fcf|num }}</td><td class="n">{{ p.discount_factor|num:3 }}</td><td class="n">{{ p.pv_fcf|num }}</td></tr>{% endfor %}
+</table>
+<table class="kv">
+  <tr><td>Present value of the cash flows</td><td class="n">{{ value.sum_pv_fcf|rupees:0 }} cr</td></tr>
+  <tr><td>Present value of the terminal value</td><td class="n">{{ value.pv_terminal|rupees:0 }} cr ({{ value.tv_pct_of_ev|pct:0 }} of the enterprise value)</td></tr>
+  <tr><td>Enterprise value</td><td class="n">{{ value.enterprise_value|rupees:0 }} cr</td></tr>
+  <tr><td>Net debt</td><td class="n">{{ value.net_debt|rupees:0 }} cr</td></tr>
+  <tr><td>Equity value</td><td class="n">{{ value.equity_value|rupees:0 }} cr</td></tr>
+</table>
+</details>
+{% endif %}
+{% if base_methods or growth_methods %}
+<details><summary>Other methods</summary>
+<table><tr><th>Starting cash flow</th><th class="n">₹ cr</th><th class="n">Value</th><th></th></tr>
+  {% for a in base_methods %}<tr><td>{{ a.method }}{% if a.method == used.base_method %} <span class="note">(used)</span>{% endif %}</td>
+    <td class="n">{{ a.input|num }}</td><td class="n">{{ a.value|rupees }}</td><td class="note">{{ a.reason }}</td></tr>{% endfor %}
+</table>
+<table><tr><th>Growth</th><th class="n">Rate</th><th class="n">Value</th><th></th></tr>
+  {% for a in growth_methods %}<tr><td>{{ a.method }}{% if a.method == used.growth_method %} <span class="note">(used)</span>{% endif %}</td>
+    <td class="n">{{ a.input|pct }}</td><td class="n">{{ a.value|rupees }}</td><td class="note">{{ a.reason }}</td></tr>{% endfor %}
+</table>
+</details>
+{% endif %}
+{% if multiples %}
+<details><summary>Multiples at the price</summary>
+<table class="kv">{% for k, v in multiples %}<tr><td>{{ k }}</td><td class="n">{{ v }}</td></tr>{% endfor %}</table>
+</details>
+{% endif %}

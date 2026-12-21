@@ -1,0 +1,36 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Large / binary source documents (kept locally, not in git)
+*.pdf
+*.xlsx
+*.xls
+*.xml
+
+# Django runtime
+media/
+backups/
+staticfiles/
+*.sqlite3
+
+# Development database
+.pgdata/
+
+# Secrets
+.env
+
+# Import results (made from the XBRL files)
+output/
+backups/
+
+
+# Curated sample filings for the acceptance tests (restored from media/filings/)
+samples/
+source.env

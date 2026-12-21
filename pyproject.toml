@@ -1,0 +1,27 @@
+[project]
+name = "SmartScreener"
+version = "1.0.0"
+description = "Open Source Automated Equity Eesearch Tool"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy",
+    "pandas",
+    "yfinance",
+    "openpyxl",
+]
+
+[project.optional-dependencies]
+web = [
+    "django>=6.1,<6.2",
+    "psycopg[binary]",
+    "django-htmx",
+    "django-q2",
+    "gunicorn",
+    "whitenoise",
+]
+dev = ["pytest", "pytest-django"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "webapp.config.test_settings"
+pythonpath = ["."]
+testpaths = ["tests"]

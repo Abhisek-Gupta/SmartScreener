@@ -1,0 +1,67 @@
+# A copy of SmartScreener: database, website, worker. Start and stop it with deploy/ss (./ss start); see deploy/README.md.
+# The same file is used on a computer and on a server. The project name and the volume names are fixed, so a moved copy keeps its database.
+name: smartscreener
+
+x-app: &app
+  image: smartscreener-app
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  env_file:
+    - .env
+    - path: source.env                 # the git commit of the code, written by ./ss start; kept with each valuation
+      required: false
+  environment:
+    POSTGRES_HOST: db
+    POSTGRES_PORT: "5432"
+  volumes:
+    - media:/data/media                # the original filings, compressed
+    - ../input:/app/input              # lists and settings; the Lists page writes here
+    - ../archives:/app/archives        # the filings archive (docs/archive_format.md): put there by you, read by the import
+    - ../Watchlist:/app/Watchlist      # filings put there by hand, and uploads
+    - ../output:/app/output            # the logs of ./ss run-update
+    - ../backups:/data/backups
+  restart: unless-stopped
+
+services:
+  # Reachable only for the other containers: no port is opened.
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Asia/Kolkata
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      retries: 30
+    restart: unless-stopped
+
+  web:
+    <<: *app
+    command: ["web"]
+    ports:
+      - "${BIND:-127.0.0.1}:${PORT:-8000}:8000"   # only this computer, unless BIND is changed in .env
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=5)"]
+      interval: 10s
+      start_period: 60s
+      retries: 6
+
+  worker:
+    <<: *app
+    command: ["worker"]
+    depends_on:
+      web:
+        condition: service_healthy     # the tables are made by web before it answers
+
+# "docker compose down" keeps these. "down -v" deletes them: never use it.
+volumes:
+  db:
+  media:

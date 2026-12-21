@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{% if w %}{{ w.name }} · {% endif %}Watchlists · SmartScreener{% endblock %}
+{% block content %}
+{% include "portal/_companies_head.html" %}
+
+<div class="screen-saved">
+  {% if watchlists %}
+  <form method="get" action="{% url 'home' %}" onsubmit="location = this.w.value; return false;">
+    <label class="inline" for="w-pick">Watchlist</label>
+    <select id="w-pick" name="w" onchange="this.form.requestSubmit()">
+      {% for x in watchlists %}<option value="{% url 'watchlist' x.pk %}"{% if x.pk == w.pk %} selected{% endif %}>{{ x.name }}</option>{% endfor %}
+    </select>
+    <noscript><button>Open</button></noscript>
+  </form>
+  {% endif %}
+  {% if owner %}<details{% if not watchlists %} open{% endif %}><summary>New watchlist</summary>
+    <form method="post" action="{% url 'watchlist_new' %}">{% csrf_token %}
+      <input name="name" size="30" placeholder="Name" aria-label="Name of the new watchlist" required> <button>Make</button></form>
+  </details>
+  {% if w %}
+  <details><summary>Rename or delete “{{ w.name }}”</summary>
+    <form method="post" action="{% url 'watchlist_rename' w.pk %}">{% csrf_token %}
+      <input name="name" value="{{ w.name }}" size="30" aria-label="New name"> <button>Rename</button></form>
+    <form method="post" action="{% url 'watchlist_delete' w.pk %}" onsubmit="return confirm('Delete the watchlist “{{ w.name|escapejs }}”? The companies stay.')">{% csrf_token %}
+      <button>Delete</button></form>
+  </details>
+  {% endif %}{% endif %}
+</div>
+
+<form method="get" action="{% if w %}{% url 'watchlist' w.pk %}{% else %}{% url 'home' %}{% endif %}" class="find"
+      hx-get="{% if w %}{% url 'watchlist' w.pk %}{% else %}{% url 'home' %}{% endif %}" hx-target="#found" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:#name, submit">
+  <input type="search" id="name" name="n" value="{{ n }}" size="40" autofocus autocomplete="off"
+         placeholder="{% if owner %}Find companies to add: {% else %}Find companies: {% endif %}name, symbol, BSE code, ISIN or an old name" aria-label="Find companies">
+  <button>Find</button>
+</form>
+<div id="found">{% include "portal/_search_results.html" %}</div>
+
+{% if not watchlists %}
+<p class="note">No watchlists yet. Find companies above and add them to a new one, or make an empty one.</p>
+{% elif w %}
+{% if owner %}<form method="post" action="{% url 'watchlist_columns' w.pk %}" class="screen-query">{% csrf_token %}
+  <p><label for="cols">More columns</label> <input id="cols" name="cols" value="{{ w.columns|join:' ' }}" size="50" placeholder="roce, pe, debt_to_equity" list="column-names">
+    <button>Show</button></p>
+  <datalist id="column-names">{% for n in column_names %}<option value="{{ n }}">{% endfor %}</datalist>
+</form>{% endif %}
+{% if result.rows %}
+<p class="note">{{ result.total }} {% if result.total == 1 %}company{% else %}companies{% endif %}{% if result.missing %}; {{ result.missing }} without figures yet, at the end{% endif %}. Figures of the main basis.</p>
+{% if owner %}<form method="post" action="{% url 'watchlist_remove' w.pk %}">{% csrf_token %}
+{% include "portal/_screen_table.html" with ticks=True %}
+<p><button>Take ticked off “{{ w.name }}”</button></p>
+</form>{% else %}{% include "portal/_screen_table.html" with ticks=False %}{% endif %}
+{% else %}
+<p class="note">“{{ w.name }}” is empty. Find companies above, or add them from a screen's result or a company's page.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

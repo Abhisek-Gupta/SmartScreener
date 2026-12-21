@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Job {{ run.pk }} · SmartScreener{% endblock %}
+{% block content %}
+<p><a href="{% url 'jobs' %}">Jobs</a>{% if run.parent %} › <a href="{% url 'job' run.parent.pk %}">job {{ run.parent.pk }}</a>{% endif %}</p>
+{% include "portal/_job.html" %}
+{% endblock %}

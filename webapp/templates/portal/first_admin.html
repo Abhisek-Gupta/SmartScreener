@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}First start · SmartScreener{% endblock %}
+{% block content %}
+<h1>First start</h1>
+<p>This copy has no account yet. The account you make now is its only one, the admin: it can see and change everything here.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button>Make the account</button></form>
+<p class="note">If the site can be reached from other devices (BIND in .env), anyone who reaches it before you could make this account.
+Make it now, or set ADMIN_PASSWORD in .env before the first start.</p>
+{% endblock %}

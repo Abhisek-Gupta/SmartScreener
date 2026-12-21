@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Demo · SmartScreener{% endblock %}
+{% block content %}
+{% if no_admin %}
+<h1>Not set up yet</h1>
+<p>This demo has no owner yet. On the server: <code>python manage.py ensure_admin</code> (in the Docker copy:
+  <code>docker compose exec web python manage.py ensure_admin</code>), then open the page again.</p>
+{% else %}
+<h1>This is a demo</h1>
+<p>Visitors can read every page, run screens and try valuations, but nothing is stored: this change was not made.</p>
+<p>To change anything, run your own copy: it is free and open source, on your own computer. <a href="{% url 'home' %}">Back to the companies</a>.</p>
+{% endif %}
+{% endblock %}

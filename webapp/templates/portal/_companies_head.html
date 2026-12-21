@@ -1,0 +1,10 @@
+<h1>Companies</h1>
+<p class="note">{% for label, n in counts.items %}{{ n }} {{ label }}{% if not forloop.last %} · {% endif %}{% endfor %}
+{% if running %} · running now: <a href="{% url 'job' running.pk %}">{{ running.get_kind_display|lower }}</a>{% endif %}</p>
+{% if no_companies %}
+<p><strong>No companies yet:</strong> <a href="{% url 'data' %}">load the company lists</a>.</p>
+{% endif %}
+<nav class="tabs">
+  <a href="{% url 'home' %}"{% if tab == "watchlists" %} class="on"{% endif %}>Watchlists</a>
+  <a href="{% url 'screen' %}"{% if tab == "screen" %} class="on"{% endif %}>Screen</a>
+</nav>

@@ -1,0 +1,22 @@
+{% if found %}
+<p class="note">{{ found.paginator.count }} found{% if found.paginator.num_pages > 1 %}; page {{ found.number }} of {{ found.paginator.num_pages }}{% endif %}.</p>
+{% if rows %}
+{% if owner %}<form method="post" action="{% url 'watchlist_add' %}">{% csrf_token %}
+{% include "portal/_add_to_watchlist.html" with total=found.paginator.count %}{% endif %}
+<table>
+  <tr>{% if owner %}<th class="tick"><input type="checkbox" aria-label="Tick all" onclick="this.closest('table').querySelectorAll('input[name=company]').forEach(b => b.checked = this.checked)"></th>{% endif %}
+    <th>Name</th><th>NSE</th><th>BSE</th><th class="n">Filings</th><th>Years</th><th>Figures</th><th class="n">Price</th><th></th></tr>
+  {% for r in rows %}
+  <tr>{% if owner %}<td class="tick">{% if r.company.pk in in_w %}<span class="note" title="In “{{ w.name }}” already">✓</span>{% else %}<input type="checkbox" name="company" value="{{ r.company.pk }}" aria-label="Tick {{ r.company.name }}">{% endif %}</td>{% endif %}
+      <td><a href="{% url 'company' r.key %}">{{ r.company.name }}</a>{% if r.old %}<br><span class="note">was {{ r.old }}</span>{% endif %}</td>
+      <td>{{ r.company.nse_symbol|default:"" }}</td>
+      <td>{{ r.company.bse_code|default:"" }}{% if r.company.bse_id and r.company.bse_id != r.company.nse_symbol %} <span class="note">{{ r.company.bse_id }}</span>{% endif %}</td>
+      <td class="n">{{ r.filings|default:"" }}</td><td>{{ r.years }}</td><td>{{ r.bases|join:", " }}</td>
+      <td class="n">{% if r.price is not None %}{{ r.price|floatformat:2 }}{% endif %}</td>
+      <td class="note">{% if r.company.status != "active" %}no longer listed. {% endif %}{% if r.financial %}<span class="warn">{{ r.company.get_company_type_display }}: DCF not meaningful yet.</span> {% endif %}{% if r.failed_checks %}{{ r.failed_checks }} failed checks.{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% if owner %}</form>{% endif %}
+{% if prev or next %}<p>{% if prev %}<a href="{{ prev }}">Previous</a>{% endif %} {% if next %}<a href="{{ next }}">Next</a>{% endif %}</p>{% endif %}
+{% endif %}
+{% endif %}

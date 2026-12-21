@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Backups · SmartScreener{% endblock %}
+{% block content %}
+<h1>Backups</h1>
+<p class="note">A backup is the database (<code>db_&lt;time&gt;.dump</code>: companies, filings' figures, values, settings, users, jobs)
+  and the original filings (<code>filings.tar.gz</code>, replaced by each backup), in <code>{{ folder }}</code>.
+  Every update ends with one; it can also be scheduled on the Jobs page.</p>
+
+<form method="post" action="{% url 'backup_make' %}" class="add-bar">{% csrf_token %}
+  <button>Back up now</button>
+  <span class="note">{% if running %}waits for {{ running.get_kind_display|lower }} (job {{ running.pk }}){% else %}a job on the Jobs page, a minute or two{% endif %}</span>
+</form>
+<form method="post" action="{% url 'backup_keep' %}" class="add-bar">{% csrf_token %}
+  <label>Keep the last <input name="keep" type="number" min="1" max="1000" value="{{ keep }}" style="width:4.5em"> backups made here</label>
+  <button>Save</button> <span class="note">older ones are removed after each backup; uploaded files are kept until you delete them</span>
+</form>
+
+<h2>Database backups</h2>
+{% if dumps %}
+<form method="post" action="{% url 'backup_restore' %}" id="restore"
+      onsubmit="return confirm('Replace the whole database of this copy with ' + (this.dump.value || 'the backup') + '? Everything since then is lost: data, users and jobs.')">{% csrf_token %}</form>
+<table class="backups">
+  <tr><th></th><th>File</th><th>Made or uploaded</th><th class="n">Size</th><th></th></tr>
+  {% for f in dumps %}
+  <tr>
+    <td><input type="radio" name="dump" value="{{ f.name }}" form="restore" aria-label="Restore {{ f.name }}"{% if forloop.first %} checked{% endif %}></td>
+    <td><a href="{% url 'backup_download' f.name %}">{{ f.name }}</a>{% if f.uploaded %} <span class="note">uploaded</span>{% endif %}</td>
+    <td>{{ f.time|date:"Y-m-d H:i" }}</td>
+    <td class="n">{{ f.size|filesizeformat }}</td>
+    <td><form method="post" action="{% url 'backup_delete' f.name %}" onsubmit="return confirm('Delete {{ f.name }}?')">{% csrf_token %}<button>Delete</button></form></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p>No backup yet.</p>{% endif %}
+
+<h2>Filings archives</h2>
+{% if archives %}
+<table class="backups">
+  <tr><th>File</th><th>Made or uploaded</th><th class="n">Size</th><th></th></tr>
+  {% for f in archives %}
+  <tr>
+    <td><a href="{% url 'backup_download' f.name %}">{{ f.name }}</a>{% if f.uploaded %} <span class="note">uploaded</span>{% endif %}</td>
+    <td>{{ f.time|date:"Y-m-d H:i" }}</td>
+    <td class="n">{{ f.size|filesizeformat }}</td>
+    <td><form method="post" action="{% url 'backup_delete' f.name %}" onsubmit="return confirm('Delete {{ f.name }}?')">{% csrf_token %}<button>Delete</button></form></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p>None yet.</p>{% endif %}
+
+{% if dumps %}
+<h2>Restore</h2>
+<div class="warn">
+  <p><strong>A restore replaces the whole database</strong> with the backup chosen above: everything since it was made is lost,
+    users and jobs included (log in afterwards with the backup's password). Filings of the archive chosen here that are missing are added;
+    none is removed. It runs as a job, after the one running.</p>
+  <p><label>Filings to add <select name="filings" form="restore">
+      <option value="">none</option>
+      {% for f in archives %}<option value="{{ f.name }}"{% if forloop.first %} selected{% endif %}>{{ f.name }}</option>{% endfor %}
+    </select></label>
+    <label>Type <code>restore</code> <input name="confirm" form="restore" size="8" autocomplete="off" required></label>
+    <button form="restore">Restore</button></p>
+</div>
+{% endif %}
+
+<h2>Upload</h2>
+<form method="post" action="{% url 'backup_upload' %}" enctype="multipart/form-data" class="add-bar">{% csrf_token %}
+  <input type="file" name="file" accept=".dump,.gz" required aria-label="Backup file"> <button>Upload</button>
+  <span class="note">a <code>.dump</code> or a <code>filings.tar.gz</code> of this or another copy; it is kept here, then can be restored</span>
+</form>
+
+{% if last %}
+<h2>Last backups and restores</h2>
+<table>
+  <tr><th class="n">Id</th><th>Job</th><th>From</th><th>Started</th><th>Status</th><th class="n">Done</th><th class="n">Unchanged</th><th class="n">Failed</th><th></th></tr>
+  {% include "portal/_job_rows.html" with jobs=last %}
+</table>
+{% endif %}
+{% endblock %}

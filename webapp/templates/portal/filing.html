@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ filing.name }} · {{ company.name }} · SmartScreener{% endblock %}
+{% block content %}
+{% include "portal/_company_head.html" %}
+
+<h2>{{ filing.name }}</h2>
+<table class="kv">
+  <tr><td>Figures</td><td>{{ filing.get_basis_display|default:"–" }}</td></tr>
+  <tr><td>Kind</td><td>{{ filing.get_kind_display|default:filing.kind|default:"–" }}</td></tr>
+  <tr><td>Year end</td><td>{{ filing.period_end|date:"Y-m-d"|default:"–" }}</td></tr>
+  <tr><td>Published</td><td>{{ filing.published_on|date:"Y-m-d"|default:"–" }}</td></tr>
+  <tr><td>Taxonomy</td><td>{{ filing.taxonomy|default:"–" }}</td></tr>
+  <tr><td>Status</td><td>{{ filing.get_status_display }}{% if filing.message %} <span class="note">{{ filing.message }}</span>{% endif %}</td></tr>
+  <tr><td>Uploaded · imported</td><td>{{ filing.uploaded_at|date:"Y-m-d H:i" }} · {{ filing.imported_at|date:"Y-m-d H:i"|default:"–" }}</td></tr>
+  {% for k, v in filing.identifiers.items %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}
+  <tr><td>File</td><td><a href="{% url 'filing_original' key filing.pk %}">Download the original XBRL</a> <span class="note">sha256 {{ filing.sha256|truncatechars:17 }}</span></td></tr>
+</table>
+{% if filing.warnings %}<ul class="warnings">{% for w in filing.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
+
+<h2>Accounting checks</h2>
+{% if checks %}
+<p class="note">{% if failed %}<strong>{{ failed }} failed.</strong> {% endif %}A failed error means the statements do not add up as filed: check the figures below against the annual report, and correct one if the filing is wrong.</p>
+<table>
+  <tr><th>Check</th><th>Year</th><th class="n">Expected</th><th class="n">Filed</th><th class="n">Allowed gap</th><th>Kind</th><th>Result</th></tr>
+  {% for c in checks %}<tr{% if c.passed is False and c.severity == "error" %} class="failed"{% endif %}><td>{{ c.name }}{% if c.detail %} <span class="note">{{ c.detail }}</span>{% endif %}</td>
+    <td>FY{{ c.fiscal_year }}</td><td class="n">{{ c.expected|floatformat:2 }}</td><td class="n">{{ c.actual|floatformat:2 }}</td><td class="n">{{ c.tolerance|floatformat:2 }}</td>
+    <td>{{ c.get_severity_display }}</td><td>{% if c.passed %}passed{% elif c.passed is False %}<strong>failed</strong>{% else %}not possible{% endif %}</td></tr>{% endfor %}
+</table>
+{% else %}<p>No checks: the filing was not imported.</p>{% endif %}
+
+{% for st in statements %}
+<h2>{{ st.title }}</h2>
+<p class="note">As filed, ₹ crore; per-share figures in ₹. The smallest amount reported is ₹{{ st.step|floatformat:4 }} crore. Click a figure to correct it; hover for its XBRL concept and context.</p>
+<div class="wide"><table class="years">
+  <tr><th></th>{% for y in st.years %}<th class="n">FY{{ y }}</th>{% endfor %}<th>XBRL concept</th></tr>
+  {% for r in st.rows %}<tr{% if r.total %} class="total"{% endif %}><td>{{ r.label }}</td>
+    {% for cell in r.cells %}<td class="n{% if cell.corrected %} corrected{% endif %}"{% if cell.notes %} title="{{ cell.notes }}"{% endif %}><a class="plain" href="?field={{ r.name }}&amp;year={{ cell.year }}#correct">{{ cell.text|default:"·" }}</a></td>{% endfor %}
+    <td class="concept">{{ r.concepts }}</td></tr>{% endfor %}
+</table></div>
+{% empty %}<p>No statements: the filing was not imported.</p>
+{% endfor %}
+
+<h2 id="correct">Correct a figure</h2>
+<p class="note">For when the filing is wrong. The value is used in place of the filed one for the company's {{ filing.basis }} figures of that year, whichever filing it comes from; the filing itself is not changed. The figures are calculated again at once; value the company again on the overview afterwards.</p>
+{% if filed is not None %}<p>Filed value: <strong>{{ filed }}</strong></p>{% endif %}
+{% if not owner %}<p class="note">Corrections are made by the owner of the copy.</p>
+{% elif filing.status == "imported" %}
+<form method="post" action="{% url 'correction_add' key filing.pk %}" class="correct">{% csrf_token %}
+  {% for f in form %}<label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}{% endfor %}
+  <span></span><button>Save the correction</button>
+</form>
+{% else %}<p>Only the figures of an imported filing can be corrected.</p>{% endif %}
+
+<h2 id="corrections">Corrections of {{ company.name }}</h2>
+{% if corrections %}
+<table>
+  <tr><th>Figures</th><th>Year</th><th>Field</th><th class="n">Value</th><th>Note</th><th>Made</th><th></th></tr>
+  {% for c in corrections %}<tr><td>{{ c.basis }}</td><td>FY{{ c.fiscal_year }}</td><td>{{ c.field }}</td><td class="n">{{ c.value }}</td><td>{{ c.note }}</td><td>{{ c.created_at|date:"Y-m-d H:i" }}</td>
+    <td>{% if owner %}<form method="post" action="{% url 'correction_remove' key c.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}#corrections"><button>Remove</button></form>{% endif %}</td></tr>{% endfor %}
+</table>
+{% else %}<p>None.</p>{% endif %}
+
+{% if others %}<h2>Other filings</h2>
+<ul>{% for o in others %}<li><a href="{% url 'company_filing' key o.pk %}">{{ o.name }}</a> <span class="note">{{ o.basis }}, {{ o.period_end|date:"Y-m-d" }}, {{ o.get_status_display|lower }}</span></li>{% endfor %}</ul>{% endif %}
+{% endblock %}

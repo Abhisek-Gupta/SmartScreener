@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Ratios · {{ company.name }} · SmartScreener{% endblock %}
+{% block content %}
+{% include "portal/_company_head.html" %}
+{% if groups %}
+<p class="note">{{ basis|capfirst }} figures; continuing operations, as everywhere in the program. Export:
+  <a href="{% url 'company_export' key 'ratios' 'csv' %}?basis={{ basis }}">CSV</a> · <a href="{% url 'company_export' key 'ratios' 'xlsx' %}?basis={{ basis }}">Excel</a></p>
+{% if summary %}<h2>Over several years</h2>
+<div class="pairs">{% for group in summary %}<div>{% for label, v in group %}<div><span>{{ label }}</span><span class="n">{{ v }}</span></div>{% endfor %}</div>{% endfor %}</div>{% endif %}
+{% for g in groups %}
+<h2>{{ g.title }}</h2>
+<div class="wide"><table class="years">
+  <tr><th></th>{% for y in years %}<th class="n">FY{{ y.fiscal_year }}</th>{% endfor %}<th>Trend</th></tr>
+  {% for r in g.rows %}<tr><td>{{ r.label }}{% if r.unit == "cr" %} <span class="note">₹ cr</span>{% elif r.unit == "₹" %} <span class="note">₹</span>{% elif r.unit == "shares" %} <span class="note">crore</span>{% endif %}</td>
+    {% for v in r.cells %}<td class="n">{{ v }}</td>{% endfor %}<td>{{ r.spark }}</td></tr>{% endfor %}
+</table></div>
+{% endfor %}
+{% if marks %}<h2>Years to read with care</h2><ul>{% for year, texts in marks %}<li>FY{{ year }}: {{ texts|join:"; " }}</li>{% endfor %}</ul>{% endif %}
+{% endif %}
+{% endblock %}

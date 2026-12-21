@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ company.name }} · SmartScreener{% endblock %}
+{% block content %}
+{% include "portal/_company_head.html" %}
+
+{% if tiles %}<div class="tiles">{% for label, v, note in tiles %}<div class="tile"><div class="label">{{ label }}</div><div class="big">{{ v|default:"–" }}</div><div class="note">{{ note }}</div></div>{% endfor %}</div>{% endif %}
+
+<h2>Warnings</h2>
+{% if warnings %}<ul class="warnings">{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% else %}<p class="note">No warnings for this company.</p>{% endif %}
+
+{% if years %}<div class="charts">{% for chart in charts %}{{ chart }}{% endfor %}</div>
+<p class="note">{{ basis|capfirst }} figures, FY{{ calc.first_year }}–FY{{ calc.last_year }}, calculated {{ calc.calculated_at|date:"Y-m-d H:i" }}.</p>{% endif %}
+
+{% if peers %}
+<h2>Peers in {{ peers.group }}</h2>
+<p class="note">The {{ peers.count }} largest companies of the same industry that have figures, with this one, by market value (Yahoo's), figures of each one's main basis and latest year.</p>
+<div class="wide">
+<table class="screen sortable" id="peers">
+  <tr><th>Company</th><th>Basis</th>{% for name, label in peers.heads %}<th class="n" title="{{ label }}">{{ name }}</th>{% endfor %}<th class="n" title="Dividends of the last {{ peers.dividend_days }} days over the price">Dividend yield</th></tr>
+  {% for r in peers.result.rows %}
+  <tr{% if r.me %} class="me"{% endif %}><td class="co">{% if r.me %}<strong>{{ r.name }}</strong>{% elif r.key %}<a href="{% url 'company' r.key %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+    <td>{{ r.basis|default:"–" }}</td>
+    {% for v in r.cells %}<td class="n">{{ v|default_if_none:"" }}</td>{% endfor %}<td class="n">{{ r.dividend_yield }}</td></tr>
+  {% endfor %}
+</table>
+</div>
+<p class="note">Click a column heading to sort by it; click again to reverse.</p>
+<script>
+(function () {
+  var table = document.getElementById("peers");
+  if (!table) return;
+  var rows = Array.prototype.slice.call(table.rows, 1), last = -1;
+  function num(t) { t = t.replace(/[,%x₹\s]/g, ""); return t === "" || isNaN(t) ? null : parseFloat(t); }
+  Array.prototype.forEach.call(table.rows[0].cells, function (th, i) {
+    var text = i < 2, up = true;
+    th.style.cursor = "pointer";
+    th.addEventListener("click", function () {
+      up = last === i ? !up : text;               // names and basis start at A, numbers with the largest
+      last = i;
+      rows.sort(function (a, b) {
+        var x = a.cells[i].textContent.trim(), y = b.cells[i].textContent.trim(), r;
+        if (text) r = x.localeCompare(y);
+        else {
+          var p = num(x), q = num(y);
+          if (p === null || q === null) return p === q ? 0 : p === null ? 1 : -1;      // empty cells stay last
+          r = p - q;
+        }
+        return up ? r : -r;
+      });
+      rows.forEach(function (row) { table.tBodies[0].appendChild(row); });
+    });
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

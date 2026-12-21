@@ -1,0 +1,36 @@
+<div id="job"{% if active %} hx-get="{% url 'job' run.pk %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+<h1>Job {{ run.pk }}: {{ run.get_kind_display }}</h1>
+<table class="kv">
+  <tr><td>Status</td><td><strong>{{ run.get_status_display }}</strong>{% if run.cancel and run.status == "running" %} (stops after the current item){% endif %}</td></tr>
+  <tr><td>Started from</td><td>{{ run.get_started_from_display }}</td></tr>
+  <tr><td>Queued, started, ended</td><td>{{ run.queued_at|date:"Y-m-d H:i:s" }}, {{ run.started_at|date:"H:i:s"|default:"–" }}, {{ run.finished_at|date:"H:i:s"|default:"–" }}</td></tr>
+  <tr><td>Items</td><td>{{ run.total }} in all: {{ run.done }} done, {{ run.skipped }} unchanged, {{ run.failed }} failed</td></tr>
+  {% if run.message %}<tr><td>Result</td><td>{{ run.message }}</td></tr>{% endif %}
+</table>
+{% if stuck and run.status == "queued" %}<p class="warn"><strong>The worker does not seem to be running:</strong> job {{ stuck.pk }} has waited since {{ stuck.queued_at|date:"H:i" }} with nothing running.
+Jobs started here are run by the worker, <code>python manage.py qcluster</code>; in the Docker copy it is the <code>worker</code> container
+(<code>docker compose ps</code>, <code>docker compose up -d worker</code>).</p>
+{% endif %}
+{% if active and not run.cancel %}
+<form method="post" action="{% url 'job_stop' run.pk %}">{% csrf_token %}<button>{% if run.status == "queued" %}Cancel{% else %}Stop{% endif %}</button></form>
+{% endif %}
+
+{% if steps %}
+<h2>Steps</h2>
+<table>
+  <tr><th class="n">Id</th><th>Step</th><th>From</th><th>Started</th><th>Status</th><th class="n">Done</th><th class="n">Unchanged</th><th class="n">Failed</th><th></th></tr>
+  {% include "portal/_job_rows.html" with jobs=steps %}
+</table>
+{% endif %}
+
+{% if failed %}
+<h2>Failed ({{ failed_count }}{% if failed_count > 200 %}, the first 200{% endif %})</h2>
+<table>{% for item in failed %}<tr><td>{{ item.company|default:item.filing }}</td><td>{{ item.message }}</td></tr>{% endfor %}</table>
+{% endif %}
+
+{% if log %}
+<h2>Log{% if log_lines > 300 %} (the last 300 of {{ log_lines }} lines; all: <code>./ss jobs {{ run.pk }} --log</code>){% endif %}</h2>
+<pre class="log">{% for line in log %}{{ line }}
+{% endfor %}</pre>
+{% endif %}
+</div>

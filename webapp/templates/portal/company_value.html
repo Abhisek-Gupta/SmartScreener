@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Valuation · {{ company.name }} · SmartScreener{% endblock %}
+{% block content %}
+{% include "portal/_company_head.html" %}
+{% include "portal/_value_top.html" %}
+<h2>DCF</h2>
+<p class="note">{{ methods.0.2 }} {% if default_method != "dcf" %}The default value of this company is not a DCF; this tab only tries one. {% endif %}Try other settings here; nothing is stored until you save the run.</p>
+<div class="value-page">
+<form method="get" action="{% url 'company_value' key %}" class="value-form" hx-get="{% url 'company_value' key %}" hx-target="#value-result"
+      hx-trigger="input changed delay:500ms, change, submit" hx-indicator="#value-busy">
+  <p class="note">Each setting shows the value in force and where it comes from; type a value to try it for this run. Rates as
+    <code>11%</code> or <code>0.11</code>; lists with <code>;</code>. Nothing is stored until you save the run.</p>
+  {% for g in groups %}
+  <details{% if g.open %} open{% endif %}><summary>{{ g.title }}</summary>
+    {% for f in g.fields %}
+    <div class="setting{% if f.typed %} typed{% endif %}">
+      <label for="s-{{ f.name }}" title="{{ f.spec.help }}"><code>{{ f.name }}</code></label>
+      {% if f.choice %}
+      <select id="s-{{ f.name }}" name="{{ f.name }}">
+        <option value="">{{ f.in_force }} (in force)</option>
+        {% for ch in f.spec.choices %}<option value="{{ ch }}"{% if f.typed == ch %} selected{% endif %}>{{ ch }}</option>{% endfor %}
+      </select>
+      {% else %}
+      <input id="s-{{ f.name }}" name="{{ f.name }}" value="{{ f.typed }}" placeholder="{{ f.in_force|default:'–' }}" size="12" autocomplete="off">
+      {% endif %}
+      <span class="note">{{ f.origin }}{% if f.spec.help and "calculated" not in f.origin %} · {{ f.spec.help }}{% endif %}</span>
+    </div>
+    {% endfor %}
+  </details>
+  {% endfor %}
+  <p><button>Value</button> <a href="{% url 'company_value' key %}">Clear what was typed</a></p>
+</form>
+<div class="value-side">
+  <span id="value-busy" class="htmx-indicator note">valuing…</span>
+  <div id="value-result">{% include "portal/_value_result.html" %}</div>
+</div>
+</div>
+{% endblock %}

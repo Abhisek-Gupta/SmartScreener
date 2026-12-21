@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Jobs · SmartScreener{% endblock %}
+{% block content %}
+<h1>Jobs</h1>
+<p>{% if running %}Running now: <a href="{% url 'job' running.pk %}">{{ running.get_kind_display }} (job {{ running.pk }})</a>.{% else %}Nothing is running.{% endif %}
+{% if waiting %} {{ waiting }} waiting.{% endif %} One job runs at a time; the others wait their turn.</p>
+{% if stuck %}<p class="warn"><strong>The worker does not seem to be running:</strong> job {{ stuck.pk }} has waited since {{ stuck.queued_at|date:"H:i" }} with nothing running.
+Jobs started here are run by the worker, <code>python manage.py qcluster</code>; in the Docker copy it is the <code>worker</code> container
+(<code>docker compose ps</code>, <code>docker compose up -d worker</code>).</p>
+{% endif %}
+
+<h2>Start</h2>
+{% for kind, title, form, help in forms %}
+<details>
+  <summary>{{ title }}</summary>
+  <form method="post" action="{% url 'job_start' kind %}">{% csrf_token %}
+    {% if help %}<p class="note">{{ help }}</p>{% endif %}
+    {{ form.as_p }}
+    <button>Start</button>
+    {% if kind in schedulable %}
+    <span class="schedule-fields">or every
+      {% for n, day in days %}<label><input type="checkbox" name="weekdays" value="{{ n }}" checked> {{ day }}</label> {% endfor %}
+      at <input type="time" name="at" value="02:00" aria-label="Time"> <button formaction="{% url 'schedule_add' kind %}">Schedule</button></span>
+    {% endif %}
+  </form>
+</details>
+{% endfor %}
+
+<h2 id="schedule">Schedule</h2>
+{% if planned %}
+<table class="schedule">
+  <tr><th>Job</th><th>Days</th><th>At</th><th>Next</th><th>Last run</th><th></th></tr>
+  {% for j, next in planned %}
+  <tr{% if not j.enabled %} class="off"{% endif %}>
+    <td>{{ j.get_kind_display }}{% if j.request.symbols %} <span class="note">{{ j.request.symbols|join:" " }}</span>{% endif %}</td>
+    <td>{{ j.days }}</td><td>{{ j.at|time:"H:i" }}</td>
+    <td>{% if next %}{{ next|date:"D d M H:i" }}{% else %}off{% endif %}</td>
+    <td>{% if j.last_run %}<a href="{% url 'job' j.last_run.pk %}">job {{ j.last_run.pk }}</a>, {{ j.last_run.get_status_display|lower }}{% else %}—{% endif %}</td>
+    <td><form method="post" action="{% url 'schedule_toggle' j.pk %}">{% csrf_token %}<button>{% if j.enabled %}Turn off{% else %}Turn on{% endif %}</button></form>
+      <form method="post" action="{% url 'schedule_delete' j.pk %}" onsubmit="return confirm('Remove this scheduled job?')">{% csrf_token %}<button>Remove</button></form></td>
+  </tr>
+  {% endfor %}
+</table>
+<p class="note">Scheduled jobs start only while the worker runs; one missed while it was off runs once when it starts again.</p>
+{% else %}<p class="note">Nothing is scheduled. Open Update everything, Fetch prices, Default values or Backup above and press Schedule.</p>{% endif %}
+
+<h2>All jobs</h2>
+{% if page.object_list %}
+<table>
+  <tr><th class="n">Id</th><th>Job</th><th>From</th><th>Started</th><th>Status</th><th class="n">Done</th><th class="n">Unchanged</th><th class="n">Failed</th><th></th></tr>
+  {% include "portal/_job_rows.html" with jobs=page.object_list %}
+</table>
+{% if page.has_other_pages %}<p>{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Newer</a>{% endif %}
+  page {{ page.number }} of {{ page.paginator.num_pages }}
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Older</a>{% endif %}</p>{% endif %}
+{% else %}<p>No jobs yet.</p>{% endif %}
+{% endblock %}
