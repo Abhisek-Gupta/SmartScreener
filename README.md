@@ -72,7 +72,3 @@ scripts/dev_db.sh start          # a PostgreSQL for the tests and the dev server
 `finlib/` is the library (filings → figures → ratios → valuations; no Django); `webapp/` is the portal. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 maps the code, [docs/PROJECT.md](docs/PROJECT.md) holds the principles, decisions and roadmap, [docs/valuation_design.md](docs/valuation_design.md)
 the valuation model (and how to add a method).
-
-## Licence
-
-Not chosen yet (see [docs/PROJECT.md](docs/PROJECT.md)); until a `LICENSE` file is added, all rights are reserved.
